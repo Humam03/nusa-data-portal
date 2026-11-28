@@ -1,28 +1,55 @@
-// A working best-site-01 entry (Node 22, standard library only): the site is this directory's app/ folder, plain
-// static files a browser opens at app/index.html (ES modules, CSS, no build step), its content held in its own files:
-// nothing it runs, styles or shows loads over the network. The program hands it in: it copies app/ and screenshots/
-// from beside this file to /output and writes /output/dossier.json, the summary the judge reads (your screenshots, the
-// first load's files and bytes, and your source), with the vendored make.fun library. Leave vendor/makefun-frontend.ts
-// as it is: the scorer requires dossier.json to be byte for byte what its own copy writes.
-//
-// A starting point, not a winner: a plain recipe collection, a list of recipes and a page for each. Build the site the
-// brief asks for in app/ (its content, ease of use, a phone layout, its look), put 3 or 4 PNG or JPEG screenshots of
-// it running in screenshots/ (the first by name is the cover; one may be a 390 x 844 phone view; shots.json says which
-// views this starter's were taken of), and run it.
-//
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+/**
+ * Nusa Data -- a static national statistics portal for Indonesia.
+ *
+ * Structure:
+ *   app/                         static site, entered at app/index.html
+ *     index.html                 front page and subject directory
+ *     population.html            provincial population and urbanisation
+ *     economy.html               GDP, sector shares and trade
+ *     labour.html                unemployment, participation and wages
+ *     prices.html                inflation groups and calculator
+ *     health.html                life expectancy and health services
+ *     education.html             literacy, schooling and enrolment
+ *     regions.html               two-province comparison
+ *     about.html                 purpose, sources and methodology
+ *     *.js, style.css            local data, page rendering, charts and styling
+ *   screenshots/                 PNG/JPEG captures of the running site
+ *   vendor/makefun-frontend.ts   vendored dossier builder
+ *   shots.json                   descriptions of the captured views
+ *
+ * Building copies app/ and screenshots/ beside this file to the output directory and writes the dossier there. The
+ * site has no build step and loads nothing over the network at runtime.
+ *
+ * Serve locally with `node serve.ts`, then open http://localhost:8080.
+ * Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+ *   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+ */
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildDossier } from './vendor/makefun-frontend.ts';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+function requireFile(path: string, label: string): void {
+  if (existsSync(path)) return;
+  console.error(`Nusa Data build failed: ${label} is missing.`);
+  console.error(`Expected it at ${path}; nothing was copied.`);
+  process.exit(1);
+}
+
+const appIndex = join(here, 'app/index.html');
+const makefunFrontend = join(here, 'vendor/makefun-frontend.ts');
+requireFile(appIndex, 'app/index.html');
+requireFile(makefunFrontend, 'vendor/makefun-frontend.ts');
+
+const { buildDossier } = await import(pathToFileURL(makefunFrontend).href);
+
 mkdirSync(out, { recursive: true });
+rmSync(join(out, 'app'), { recursive: true, force: true });
+rmSync(join(out, 'screenshots'), { recursive: true, force: true });
+mkdirSync(join(out, 'app'), { recursive: true });
 cpSync(join(here, 'app'), join(out, 'app'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
